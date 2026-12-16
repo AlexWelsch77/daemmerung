@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dämmerung</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dämmerung">
+<meta name="claude:search" content="Zeigt für einen Ort die Zeiten der astronomischen, nautischen und bürgerlichen Dämmerung sowie Sonnenaufgang und Sonnenuntergang. Zwei Reiter für Morgen und Abend.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f4f8;--card:#fff;--fg:#171a2b;--mut:#636880;--ac:#c2540a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1020;--card:#1a1d33;--fg:#eef0fa;--mut:#9a9fbd;--ac:#ffa552;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1020;--card:#1a1d33;--fg:#eef0fa;--mut:#9a9fbd;--ac:#ffa552;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:20px 16px}
+nav{display:flex;gap:8px;margin:16px 0}
+button,input{font:inherit;border:0;border-radius:12px;padding:12px;background:var(--card);color:var(--fg)}
+nav button{flex:1}nav button[aria-selected="true"]{background:var(--ac);color:var(--bg);font-weight:600}
+ul{list-style:none;margin:0 0 20px;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:18px 16px;margin-bottom:8px}
+li b{font-size:1.6rem;font-variant-numeric:tabular-nums;color:var(--ac)}
+small,p{color:var(--mut)}
+.row{display:flex;gap:8px;margin-top:8px}.row input{width:0;flex:1}
+h1{margin:0;font-size:1.5rem}
+</style></head><body><main>
+<h1>Dämmerung</h1>
+<p id="info">Standort wird gesucht …</p>
+<nav role="tablist"><button id="t0" role="tab">Morgen</button><button id="t1" role="tab">Abend</button></nav>
+<ul id="list"></ul>
+<button id="gps">Standort ermitteln</button>
+<p>Oder Koordinaten eingeben:</p>
+<div class="row"><input id="lat" inputmode="decimal" placeholder="Breite, z. B. 52,52"><input id="lon" inputmode="decimal" placeholder="Länge, z. B. 13,41"></div>
+<div class="row"><button id="ok">Übernehmen</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),R=Math.PI/180;
+let tab=new Date().getHours()<12?0:1,pos=null;
+try{pos=JSON.parse(localStorage.getItem('pos'))}catch(e){}
+function times(alt,lat,lon){
+ const d=new Date(),n=Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),12)/864e5+2440587.5-2451545);
+ const J=n-lon/360,M=(357.5291+.98560028*J)%360*R;
+ const C=1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M);
+ const L=M+(C+282.9372)*R,T=2451545+J+.0053*Math.sin(M)-.0069*Math.sin(2*L);
+ const s=Math.sin(L)*Math.sin(23.4397*R),c=Math.sqrt(1-s*s);
+ const h=(Math.sin(alt*R)-Math.sin(lat*R)*s)/(Math.cos(lat*R)*c);
+ if(Math.abs(h)>1)return null;
+ const H=Math.acos(h)/R/360;
+ return [T-H,T+H].map(j=>new Date((j-2440587.5)*864e5));
+}
+function render(){
+ [0,1].forEach(i=>$('t'+i).setAttribute('aria-selected',i===tab));
+ let rows=[['Astronomische Dämmerung',-18],['Nautische Dämmerung',-12],['Bürgerliche Dämmerung',-6],[tab?'Sonnenuntergang':'Sonnenaufgang',-.833]];
+ if(tab)rows.reverse();
+ $('list').innerHTML=rows.map(([name,a])=>{
+  const t=pos&&times(a,pos[0],pos[1]);
+  const v=t?t[tab].toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';
+  const sub=a<-1?(tab?'Ende':'Beginn'):'';
+  return `<li><span>${name}<br><small>${sub}</small></span><b>${v}</b></li>`}).join('');
+ if(pos)$('info').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+pos[0].toFixed(2)+'°, '+pos[1].toFixed(2)+'°';
+}
+function save(p){pos=p;try{localStorage.setItem('pos',JSON.stringify(p))}catch(e){}render()}
+function fail(){$('info').textContent=pos?'Kein Zugriff auf den Standort. Es gilt der zuletzt gespeicherte Ort.':'Kein Zugriff auf den Standort. Bitte unten Koordinaten eingeben.'}
+function locate(){
+ if(!navigator.geolocation)return fail();
+ navigator.geolocation.getCurrentPosition(p=>save([p.coords.latitude,p.coords.longitude]),fail,{timeout:10000});
+}
+$('t0').onclick=()=>{tab=0;render()};$('t1').onclick=()=>{tab=1;render()};
+$('gps').onclick=locate;
+$('ok').onclick=()=>{
+ const [a,o]=['lat','lon'].map(i=>parseFloat($(i).value.replace(',','.')));
+ if(Math.abs(a)<=90&&Math.abs(o)<=180)save([a,o]);else $('info').textContent='Bitte gültige Koordinaten eingeben.';
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();locate();
+</script></body></html>
