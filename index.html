@@ -62,7 +62,7 @@ function render(){
   const v=t?t[tab].toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';
   const sub=a<-1?(tab?'Ende':'Beginn'):'';
   return `<li><span>${name}<br><small>${sub}</small></span><b>${v}</b></li>`}).join('');
- if(pos)$('info').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+pos[0].toFixed(2)+'°, '+pos[1].toFixed(2)+'°';
+ if(pos)$('info').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+pos[0].toFixed(2)+'°, '+pos[1].toFixed(2)+'°'+(pos[2]?' (±'+Math.round(pos[2])+' m)':' (manuell)');
 }
 const WC={0:['☀️','Klar'],1:['🌤️','Überwiegend klar'],2:['⛅','Wolkig'],3:['☁️','Bedeckt'],45:['🌫️','Nebel'],48:['🌫️','Reifnebel'],51:['🌦️','Leichter Nieselregen'],53:['🌦️','Nieselregen'],55:['🌦️','Starker Nieselregen'],56:['🌧️','Gefrierender Nieselregen'],57:['🌧️','Gefrierender Nieselregen'],61:['🌧️','Leichter Regen'],63:['🌧️','Regen'],65:['🌧️','Starker Regen'],66:['🌧️','Gefrierender Regen'],67:['🌧️','Gefrierender Regen'],71:['🌨️','Leichter Schneefall'],73:['🌨️','Schneefall'],75:['❄️','Starker Schneefall'],77:['🌨️','Schneegriesel'],80:['🌦️','Leichte Schauer'],81:['🌦️','Schauer'],82:['⛈️','Heftige Schauer'],85:['🌨️','Schneeschauer'],86:['🌨️','Starke Schneeschauer'],95:['⛈️','Gewitter'],96:['⛈️','Gewitter mit Hagel'],99:['⛈️','Gewitter mit Hagel']};
 async function weather(){
@@ -85,15 +85,16 @@ function save(p){pos=p;try{localStorage.setItem('pos',JSON.stringify(p))}catch(e
 function fail(){$('info').textContent=pos?'Kein Zugriff auf den Standort. Es gilt der zuletzt gespeicherte Ort.':'Kein Zugriff auf den Standort. Bitte unten Koordinaten eingeben.'}
 function locate(){
  if(!navigator.geolocation)return fail();
- navigator.geolocation.getCurrentPosition(p=>save([p.coords.latitude,p.coords.longitude]),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+ navigator.geolocation.getCurrentPosition(p=>save([p.coords.latitude,p.coords.longitude,p.coords.accuracy]),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 $('t0').onclick=()=>{tab=0;render()};$('t1').onclick=()=>{tab=1;render()};
-$('gps').onclick=locate;
+$('gps').onclick=()=>{try{localStorage.removeItem('manual')}catch(e){}locate()};
 $('ok').onclick=()=>{
  const [a,o]=['lat','lon'].map(i=>parseFloat($(i).value.replace(',','.')));
- if(Math.abs(a)<=90&&Math.abs(o)<=180)save([a,o]);else $('info').textContent='Bitte gültige Koordinaten eingeben.';
+ if(Math.abs(a)<=90&&Math.abs(o)<=180){try{localStorage.setItem('manual','1')}catch(e){}save([a,o])}else $('info').textContent='Bitte gültige Koordinaten eingeben.';
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();weather()}});
 setInterval(weather,600000);
-render();weather();locate();
+let man=false;try{man=localStorage.getItem('manual')==='1'}catch(e){}
+render();weather();if(!man)locate();
 </script></body></html>
