@@ -21,9 +21,16 @@ li b{font-size:1.6rem;font-variant-numeric:tabular-nums;color:var(--ac)}
 small,p{color:var(--mut)}
 .row{display:flex;gap:8px;margin-top:8px}.row input{width:0;flex:1}
 h1{margin:0;font-size:1.5rem}
+#wx{background:var(--card);border-radius:16px;padding:16px;margin-top:12px}
+.now{display:flex;align-items:center;gap:12px}.now .e{font-size:2.6rem}.now b{font-size:2.4rem}
+.bars{display:flex;gap:8px;align-items:flex-end;height:56px;margin:14px 0 4px}
+.bars div{flex:1;text-align:center;font-size:.72rem;color:var(--mut)}
+.bars i{display:block;background:var(--ac);border-radius:4px;margin:0 auto 4px;width:70%}
+#wxt{margin:6px 0 0}
 </style></head><body><main>
 <h1>Dämmerung</h1>
 <p id="info">Standort wird gesucht …</p>
+<section id="wx" hidden></section>
 <nav role="tablist"><button id="t0" role="tab">Morgen</button><button id="t1" role="tab">Abend</button></nav>
 <ul id="list"></ul>
 <button id="gps">Standort ermitteln</button>
@@ -57,7 +64,24 @@ function render(){
   return `<li><span>${name}<br><small>${sub}</small></span><b>${v}</b></li>`}).join('');
  if(pos)$('info').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+pos[0].toFixed(2)+'°, '+pos[1].toFixed(2)+'°';
 }
-function save(p){pos=p;try{localStorage.setItem('pos',JSON.stringify(p))}catch(e){}render()}
+const WC={0:['☀️','Klar'],1:['🌤️','Überwiegend klar'],2:['⛅','Wolkig'],3:['☁️','Bedeckt'],45:['🌫️','Nebel'],48:['🌫️','Reifnebel'],51:['🌦️','Leichter Nieselregen'],53:['🌦️','Nieselregen'],55:['🌦️','Starker Nieselregen'],56:['🌧️','Gefrierender Nieselregen'],57:['🌧️','Gefrierender Nieselregen'],61:['🌧️','Leichter Regen'],63:['🌧️','Regen'],65:['🌧️','Starker Regen'],66:['🌧️','Gefrierender Regen'],67:['🌧️','Gefrierender Regen'],71:['🌨️','Leichter Schneefall'],73:['🌨️','Schneefall'],75:['❄️','Starker Schneefall'],77:['🌨️','Schneegriesel'],80:['🌦️','Leichte Schauer'],81:['🌦️','Schauer'],82:['⛈️','Heftige Schauer'],85:['🌨️','Schneeschauer'],86:['🌨️','Starke Schneeschauer'],95:['⛈️','Gewitter'],96:['⛈️','Gewitter mit Hagel'],99:['⛈️','Gewitter mit Hagel']};
+async function weather(){
+ if(!pos)return;
+ const w=$('wx');
+ try{
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos[0]}&longitude=${pos[1]}&current=temperature_2m,apparent_temperature,weather_code&minutely_15=precipitation&forecast_minutely_15=8&timeformat=unixtime&timezone=auto`);
+  if(!r.ok)throw 0;
+  const j=await r.json(),c=j.current,[e,t]=WC[c.weather_code]||['🌡️','–'];
+  const now=Date.now(),idx=j.minutely_15.time.map((x,i)=>i).filter(i=>j.minutely_15.time[i]*1000>=now).slice(0,4);
+  const p=idx.map(i=>j.minutely_15.precipitation[i]||0);
+  const first=p.findIndex(v=>v>=0.1);
+  const txt=first<0?'Kein Niederschlag in der nächsten Stunde.':first===0?'Es regnet bzw. schneit jetzt, Niederschlag in der nächsten Stunde.':`Niederschlag ab ca. ${first*15} Minuten.`;
+  const bars=p.map((v,i)=>`<div><i style="height:${Math.max(3,Math.min(1,v/2)*40)}px;opacity:${v>=0.1?1:.35}"></i>+${(i+1)*15}'<br>${v.toFixed(1).replace('.',',')}</div>`).join('');
+  w.innerHTML=`<div class="now"><span class="e">${e}</span><div><b>${Math.round(c.temperature_2m)}°</b><br><small>${t} · gefühlt ${Math.round(c.apparent_temperature)}°</small></div></div><div class="bars">${bars}</div><small>Niederschlag in mm pro 15 Minuten</small><p id="wxt">${txt}</p>`;
+  w.hidden=false;
+ }catch(x){w.innerHTML='<small>Wetter momentan nicht verfügbar.</small>';w.hidden=false}
+}
+function save(p){pos=p;try{localStorage.setItem('pos',JSON.stringify(p))}catch(e){}render();weather()}
 function fail(){$('info').textContent=pos?'Kein Zugriff auf den Standort. Es gilt der zuletzt gespeicherte Ort.':'Kein Zugriff auf den Standort. Bitte unten Koordinaten eingeben.'}
 function locate(){
  if(!navigator.geolocation)return fail();
@@ -69,6 +93,7 @@ $('ok').onclick=()=>{
  const [a,o]=['lat','lon'].map(i=>parseFloat($(i).value.replace(',','.')));
  if(Math.abs(a)<=90&&Math.abs(o)<=180)save([a,o]);else $('info').textContent='Bitte gültige Koordinaten eingeben.';
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
-render();locate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();weather()}});
+setInterval(weather,600000);
+render();weather();locate();
 </script></body></html>
