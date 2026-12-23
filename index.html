@@ -85,7 +85,7 @@ function save(p){pos=p;try{localStorage.setItem('pos',JSON.stringify(p))}catch(e
 function fail(){$('info').textContent=pos?'Kein Zugriff auf den Standort. Es gilt der zuletzt gespeicherte Ort.':'Kein Zugriff auf den Standort. Bitte unten Koordinaten eingeben.'}
 function locate(){
  if(!navigator.geolocation)return fail();
- navigator.geolocation.getCurrentPosition(p=>save([p.coords.latitude,p.coords.longitude]),fail,{timeout:10000});
+ navigator.geolocation.getCurrentPosition(p=>save([p.coords.latitude,p.coords.longitude]),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 $('t0').onclick=()=>{tab=0;render()};$('t1').onclick=()=>{tab=1;render()};
 $('gps').onclick=locate;
